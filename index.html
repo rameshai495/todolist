@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>To-Do List</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js"></script>
+    <style>
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        .user-info {
+            display: flex;
+            align-items: center;
+        }
+        .user-info span {
+            margin-right: 15px;
+            font-weight: 500;
+        }
+        #logout-btn {
+            background: #ff6b6b;
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background 0.3s ease;
+        }
+        #logout-btn:hover {
+            background: #ff4757;
+        }
+        .admin-link-container {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="header">
+            <h1>My To-Do List</h1>
+            <div class="user-info">
+                <span id="user-email"></span>
+                <button id="logout-btn">Logout</button>
+            </div>
+        </div>
+        <div class="admin-link-container">
+            <a href="admin.html" id="admin-link" style="display: none;">Admin Dashboard</a>
+        </div>
+        <div class="input-container">
+            <input type="text" id="taskInput" placeholder="Add a new task...">
+            <button class="add-btn" onclick="addTask()">Add</button>
+        </div>
+        <div id="taskList"></div>
+    </div>
+
+    <script>
+        const SUPABASE_URL = 'https://pxqgnbhfctkoohigprkk.supabase.co';
+        const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB4cWduYmhmY3Rrb29oaWdwcmtrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTY2NDU0NzMsImV4cCI6MjA3MjIyMTQ3M30.iIDQQrXq0gVtBETDTydj_g1tpDs9N71eGOS5VsYnnFU';
+        const { createClient } = supabase;
+        const supabaseClient = createClient(SUPABASE_URL, SUPABASE_KEY);
+        const ADMIN_EMAIL = 'rameshcap9@gmail.com';
+
+        let currentUser = null;
+
+        window.onload = async () => {
+            const { data: { user } } = await supabaseClient.auth.getUser();
+            if (!user) {
+                window.location.href = 'login.html';
+            } else {
+                currentUser = user;
+                document.getElementById('user-email').textContent = currentUser.email;
+                if (currentUser.email === ADMIN_EMAIL) {
+                    document.getElementById('admin-link').style.display = 'block';
+                }
+                loadTasks();
+            }
+        };
+
+        document.getElementById('logout-btn').addEventListener('click', async () => {
+            await supabaseClient.auth.signOut();
+            window.location.href = 'login.html';
+        });
+
+        async function loadTasks() {
+            const { data: todos, error } = await supabaseClient.from('todos').select('*').eq('user_id', currentUser.id).order('created_at', { ascending: false });
+            if (error) {
+                console.error('Error loading tasks:', error);
+                return;
+            }
+
+            const taskList = document.getElementById('taskList');
+            taskList.innerHTML = '';
+
+            const groupedTasks = todos.reduce((groups, todo) => {
+                const date = new Date(todo.created_at).toLocaleDateString();
+                if (!groups[date]) {
+                    groups[date] = [];
+                }
+                groups[date].push(todo);
+                return groups;
+            }, {});
+
+            for (const date in groupedTasks) {
+                const dateGroup = document.createElement('div');
+                dateGroup.classList.add('date-group');
+                
+                const heading = document.createElement('h3');
+                heading.textContent = date;
+                dateGroup.appendChild(heading);
+
+                const ul = document.createElement('ul');
+                groupedTasks[date].forEach(todo => {
+                    createTaskElement(todo, ul);
+                });
+                dateGroup.appendChild(ul);
+                taskList.appendChild(dateGroup);
+            }
+        }
+
+        async function addTask() {
+            const taskInput = document.getElementById('taskInput');
+            const taskText = taskInput.value.trim();
+
+            if (taskText === '') {
+                alert('Please enter a task.');
+                return;
+            }
+
+            const { data: [newTodo], error } = await supabaseClient.from('todos').insert([{ task: taskText, user_id: currentUser.id }]).select();
+
+            if (error) {
+                console.error('Error adding task:', error);
+                return;
+            }
+            loadTasks();
+            taskInput.value = '';
+        }
+
+        function createTaskElement(todo, taskList) {
+            const li = document.createElement('li');
+            li.dataset.id = todo.id;
+
+            li.innerHTML = `
+                <span>${todo.task}</span>
+                <div class="task-actions">
+                    <button onclick="toggleComplete(this)">✓</button>
+                    <button onclick="deleteTask(this)">×</button>
+                </div>
+            `;
+
+            if (todo.is_complete) {
+                li.classList.add('completed');
+            }
+
+            taskList.appendChild(li);
+        }
+
+        async function deleteTask(button) {
+            const li = button.closest('li');
+            const id = li.dataset.id;
+
+            const { error } = await supabaseClient.from('todos').delete().match({ id });
+
+            if (error) {
+                console.error('Error deleting task:', error);
+                return;
+            }
+            li.remove();
+        }
+
+        async function toggleComplete(button) {
+            const li = button.closest('li');
+            const id = li.dataset.id;
+            const isComplete = !li.classList.contains('completed');
+
+            const { error } = await supabaseClient.from('todos').update({ is_complete: isComplete }).match({ id });
+
+            if (error) {
+                console.error('Error updating task:', error);
+                return;
+            }
+            li.classList.toggle('completed');
+        }
+    </script>
+
+</body>
+</html>

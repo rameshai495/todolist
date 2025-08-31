@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js"></script>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Admin Dashboard</h1>
+            <button id="logout-btn">Logout</button>
+        </div>
+        <a href="index.html">Back to To-Do List</a>
+        <table id="user-table">
+            <thead>
+                <tr>
+                    <th>Email</th>
+                    <th>Created At</th>
+                    <th>Last Sign In</th>
+                </tr>
+            </thead>
+            <tbody>
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        const SUPABASE_URL = 'https://pxqgnbhfctkoohigprkk.supabase.co';
+        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB4cWduYmhmY3Rrb29oaWdwcmtrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTY2NDU0NzMsImV4cCI6MjA3MjIyMTQ3M30.iIDQQrXq0gVtBETDTydj_g1tpDs9N71eGOS5VsYnnFU';
+        const SUPABASE_SERVICE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB4cWduYmhmY3Rrb29oaWdwcmtrIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc1NjY0NTQ3MywiZXhwIjoyMDcyMjIxNDczfQ.VACtL0QlvEDngMy_vrFdmwVNkhEfqwLO-5yuvYwuw4w';
+        const ADMIN_EMAIL = 'rameshcap9@gmail.com';
+
+        const { createClient } = supabase;
+        const supabaseAnonClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        const supabaseServiceClient = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
+
+        window.onload = async () => {
+            const { data: { user } } = await supabaseAnonClient.auth.getUser();
+            if (!user || user.email !== ADMIN_EMAIL) {
+                window.location.href = 'index.html';
+                return;
+            }
+
+            const { data: { users }, error } = await supabaseServiceClient.auth.admin.listUsers();
+            if (error) {
+                console.error('Error fetching users:', error);
+                return;
+            }
+
+            const tableBody = document.querySelector('#user-table tbody');
+            tableBody.innerHTML = '';
+            users.forEach(user => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${user.email}</td>
+                    <td>${new Date(user.created_at).toLocaleString()}</td>
+                    <td>${user.last_sign_in_at ? new Date(user.last_sign_in_at).toLocaleString() : 'Never'}</td>
+                `;
+                tableBody.appendChild(tr);
+            });
+        };
+
+        document.getElementById('logout-btn').addEventListener('click', async () => {
+            await supabaseAnonClient.auth.signOut();
+            window.location.href = 'login.html';
+        });
+    </script>
+</body>
+</html>
